@@ -1,0 +1,1736 @@
+<!DOCTYPE html>
+<html lang="id" x-data="museApp()" x-cloak>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MUSE - Mandiri Unified Sales Ecosystem</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        mandiri: {
+                            blue: '#003d79',
+                            gold: '#f5a623',
+                            light: '#e8f4fc',
+                            dark: '#002855'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        [x-cloak] { display: none !important; }
+        .stage-opportunity { background: #e0e7ff; color: #3730a3; }
+        .stage-solutioning { background: #e0f2fe; color: #0369a1; }
+        .stage-negosiasi { background: #fef3c7; color: #b45309; }
+        .stage-won { background: #d1fae5; color: #047857; }
+        .stage-live { background: #003d79; color: white; }
+        .stage-drop { background: #fee2e2; color: #b91c1c; }
+        .kanban-column { min-height: 400px; }
+        .lead-card { cursor: pointer; }
+        .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+        .scrollbar-thin::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 3px; }
+        .scrollbar-thin::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 3px; }
+        .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: #a1a1a1; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #003d79; cursor: pointer; }
+    </style>
+</head>
+<body class="font-sans bg-gray-50 min-h-screen">
+    
+    <!-- ==================== LOGIN SCREEN ==================== -->
+    <template x-if="!currentUser">
+        <div class="min-h-screen flex items-center justify-center bg-gradient-to-br from-mandiri-blue to-mandiri-dark p-4">
+            <div class="w-full max-w-md">
+                <!-- Logo & Title -->
+                <div class="text-center mb-8">
+                    <div class="inline-flex items-center justify-center w-16 h-16 bg-white rounded-2xl shadow-lg mb-4">
+                        <span class="text-3xl">🏦</span>
+                    </div>
+                    <h1 class="text-3xl font-bold text-white">MUSE</h1>
+                    <p class="text-mandiri-light/80 mt-1">Mandiri Unified Sales Ecosystem</p>
+                </div>
+
+                <!-- Login Card -->
+                <div class="bg-white rounded-2xl shadow-2xl overflow-hidden">
+                    <!-- Step 1: Select Role Group -->
+                    <template x-if="loginStep === 1">
+                        <div class="p-6">
+                            <h2 class="text-lg font-semibold text-gray-800 mb-4">Pilih Kategori Role</h2>
+                            <div class="space-y-3">
+                                <template x-for="group in roleGroups" :key="group.id">
+                                    <button @click="selectRoleGroup(group)" 
+                                            class="w-full flex items-center justify-between p-4 rounded-xl border-2 border-gray-100 hover:border-mandiri-blue hover:bg-mandiri-light/30 transition-all group">
+                                        <div class="flex items-center gap-3">
+                                            <span class="text-2xl" x-text="group.icon"></span>
+                                            <div class="text-left">
+                                                <div class="font-semibold text-gray-800" x-text="group.label"></div>
+                                                <div class="text-sm text-gray-500" x-text="group.description"></div>
+                                            </div>
+                                        </div>
+                                        <svg class="w-5 h-5 text-gray-400 group-hover:text-mandiri-blue transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                                        </svg>
+                                    </button>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- Step 2: Select User -->
+                    <template x-if="loginStep === 2">
+                        <div class="p-6">
+                            <button @click="loginStep = 1; selectedRoleGroup = null" 
+                                    class="flex items-center gap-2 text-mandiri-blue hover:text-mandiri-dark mb-4 transition-colors">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                                </svg>
+                                <span>Kembali</span>
+                            </button>
+                            
+                            <div class="flex items-center gap-3 mb-4">
+                                <span class="text-2xl" x-text="selectedRoleGroup?.icon"></span>
+                                <h2 class="text-lg font-semibold text-gray-800" x-text="selectedRoleGroup?.label"></h2>
+                            </div>
+
+                            <div class="space-y-4 max-h-80 overflow-y-auto scrollbar-thin">
+                                <template x-for="role in getGroupRoles()" :key="role.id">
+                                    <div class="border rounded-xl overflow-hidden">
+                                        <div class="bg-gray-50 px-4 py-2 border-b">
+                                            <span class="text-sm font-medium text-gray-600" x-text="role.name"></span>
+                                        </div>
+                                        <div class="p-2 space-y-1">
+                                            <template x-for="user in getUsersByRole(role.id)" :key="user.id">
+                                                <button @click="selectedUser = user" 
+                                                        :class="selectedUser?.id === user.id ? 'bg-mandiri-blue text-white' : 'hover:bg-gray-100'"
+                                                        class="w-full flex items-center gap-3 p-3 rounded-lg transition-colors text-left">
+                                                    <span class="text-xl" x-text="user.avatar"></span>
+                                                    <div>
+                                                        <div class="font-medium" x-text="user.name"></div>
+                                                        <div class="text-xs opacity-70" x-text="user.dept"></div>
+                                                    </div>
+                                                </button>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- Password & Login -->
+                            <div x-show="selectedUser" class="mt-4 pt-4 border-t">
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Password</label>
+                                <input type="password" value="demo123" 
+                                       class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-mandiri-blue focus:border-transparent transition-all"
+                                       placeholder="••••••••">
+                                <p class="text-xs text-gray-400 mt-1">Demo: gunakan password apapun</p>
+                                
+                                <button @click="login()" 
+                                        class="w-full mt-4 py-3 bg-mandiri-blue text-white font-semibold rounded-xl hover:bg-mandiri-dark transition-colors">
+                                    Masuk sebagai <span x-text="selectedUser?.name"></span>
+                                </button>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+
+                <p class="text-center text-mandiri-light/60 text-sm mt-6">
+                    © 2026 Transaction Banking Wholesale Group
+                </p>
+            </div>
+        </div>
+    </template>
+
+    <!-- ==================== MAIN APP ==================== -->
+    <template x-if="currentUser">
+        <div class="flex min-h-screen">
+            <!-- Sidebar -->
+            <aside :class="sidebarOpen ? 'w-64' : 'w-20'" 
+                   class="bg-mandiri-blue text-white transition-all duration-300 flex flex-col fixed h-full z-30 lg:relative">
+                <!-- Logo -->
+                <div class="p-4 border-b border-white/10">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 bg-white rounded-xl flex items-center justify-center flex-shrink-0">
+                            <span class="text-xl">🏦</span>
+                        </div>
+                        <div x-show="sidebarOpen" x-transition class="overflow-hidden">
+                            <div class="font-bold text-lg">MUSE</div>
+                            <div class="text-xs text-white/60">TBW Sales Platform</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- User Info -->
+                <div class="p-4 border-b border-white/10">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 bg-mandiri-gold rounded-full flex items-center justify-center flex-shrink-0">
+                            <span class="text-lg" x-text="currentUser.avatar"></span>
+                        </div>
+                        <div x-show="sidebarOpen" x-transition class="overflow-hidden min-w-0">
+                            <div class="font-medium truncate" x-text="currentUser.name"></div>
+                            <div class="text-xs text-white/60 truncate" x-text="getRoleName(currentUser.role)"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Navigation -->
+                <nav class="flex-1 p-3 overflow-y-auto scrollbar-thin">
+                    <template x-for="menu in getAccessibleMenus()" :key="menu.id">
+                        <button @click="currentPage = menu.id"
+                                :class="currentPage === menu.id ? 'bg-white/20 text-white' : 'text-white/70 hover:bg-white/10 hover:text-white'"
+                                class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl mb-1 transition-colors">
+                            <span class="text-lg flex-shrink-0" x-text="menu.icon"></span>
+                            <span x-show="sidebarOpen" x-transition class="text-sm font-medium truncate" x-text="menu.label"></span>
+                            <template x-if="menu.badge && sidebarOpen">
+                                <span class="ml-auto bg-red-500 text-white text-xs px-2 py-0.5 rounded-full" x-text="menu.badge"></span>
+                            </template>
+                        </button>
+                    </template>
+                </nav>
+
+                <!-- Toggle & Logout -->
+                <div class="p-3 border-t border-white/10">
+                    <button @click="sidebarOpen = !sidebarOpen" 
+                            class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-white/70 hover:bg-white/10 hover:text-white transition-colors mb-2">
+                        <svg :class="sidebarOpen ? '' : 'rotate-180'" class="w-5 h-5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/>
+                        </svg>
+                        <span x-show="sidebarOpen" x-transition class="text-sm">Collapse</span>
+                    </button>
+                    <button @click="logout()" 
+                            class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-red-300 hover:bg-red-500/20 hover:text-red-200 transition-colors">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+                        </svg>
+                        <span x-show="sidebarOpen" x-transition class="text-sm">Logout</span>
+                    </button>
+                </div>
+            </aside>
+
+            <!-- Mobile Overlay -->
+            <div x-show="sidebarOpen" @click="sidebarOpen = false" 
+                 class="fixed inset-0 bg-black/50 z-20 lg:hidden" x-transition.opacity></div>
+
+            <!-- Main Content -->
+            <main class="flex-1 lg:ml-0" :class="sidebarOpen ? 'ml-64' : 'ml-20'">
+                <!-- Top Bar -->
+                <header class="bg-white border-b border-gray-200 px-4 lg:px-6 py-4 sticky top-0 z-10">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-4">
+                            <button @click="sidebarOpen = !sidebarOpen" class="lg:hidden p-2 rounded-lg hover:bg-gray-100">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                                </svg>
+                            </button>
+                            <div>
+                                <h1 class="text-xl font-bold text-gray-800" x-text="getCurrentPageTitle()"></h1>
+                                <p class="text-sm text-gray-500" x-text="getCurrentDate()"></p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <!-- Notifications -->
+                            <button class="relative p-2 rounded-full hover:bg-gray-100 transition-colors">
+                                <svg class="w-6 h-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                                </svg>
+                                <span class="absolute top-1 right-1 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-white"></span>
+                            </button>
+                            <!-- Points Badge -->
+                            <template x-if="['sales_officer', 'sales_head', 'implementor'].includes(currentUser.role)">
+                                <div class="hidden sm:flex items-center gap-2 bg-mandiri-gold/10 px-3 py-1.5 rounded-full">
+                                    <span class="text-mandiri-gold">⭐</span>
+                                    <span class="font-semibold text-mandiri-gold" x-text="currentUser.points?.toLocaleString() || 0"></span>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </header>
+
+                <!-- Page Content -->
+                <div class="p-4 lg:p-6">
+                    
+                    <!-- ==================== DASHBOARD ==================== -->
+                    <template x-if="currentPage === 'dashboard'">
+                        <div>
+                            <!-- PRIORITY: Upcoming Follow-ups (First Impression) -->
+                            <div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100 mb-6">
+                                <div class="flex items-center justify-between mb-4">
+                                    <div class="flex items-center gap-3">
+                                        <span class="text-2xl">📅</span>
+                                        <div>
+                                            <h3 class="font-semibold text-gray-800">Upcoming Follow-ups</h3>
+                                            <p class="text-sm text-gray-500">Action items yang perlu di-follow up</p>
+                                        </div>
+                                    </div>
+                                    <template x-if="hasAccess('pipeline')">
+                                        <button @click="currentPage = 'pipeline'" class="text-sm text-mandiri-blue hover:underline">
+                                            Lihat Pipeline →
+                                        </button>
+                                    </template>
+                                </div>
+                                
+                                <div class="space-y-3">
+                                    <template x-for="item in getUpcomingFollowups()" :key="item.id">
+                                        <div @click="openLeadDetail(item)"
+                                             class="flex items-center justify-between p-4 rounded-xl border-2 transition-all cursor-pointer"
+                                             :class="isOverdue(item.nextFollowUp) ? 'border-red-200 bg-red-50 hover:border-red-300' : 'border-gray-100 bg-gray-50 hover:border-mandiri-blue'">
+                                            <div class="flex items-center gap-4">
+                                                <div class="w-1 h-12 rounded-full" :class="getStageColorClass(item.stage)"></div>
+                                                <div>
+                                                    <div class="font-semibold text-gray-800" x-text="item.company"></div>
+                                                    <div class="text-sm text-gray-600" x-text="item.product"></div>
+                                                    <div class="text-xs mt-1 px-2 py-0.5 rounded-full inline-block" :class="getStageClass(item.stage)" x-text="getStageName(item.stage)"></div>
+                                                </div>
+                                            </div>
+                                            <div class="text-right">
+                                                <div class="text-sm font-semibold" 
+                                                     :class="isOverdue(item.nextFollowUp) ? 'text-red-600' : 'text-gray-700'"
+                                                     x-text="formatDate(item.nextFollowUp)"></div>
+                                                <div class="text-xs text-gray-500 max-w-[200px] truncate" x-text="item.followUpAction"></div>
+                                                <div class="text-xs text-gray-400 mt-1" x-text="'Pipeline: ' + item.id"></div>
+                                            </div>
+                                        </div>
+                                    </template>
+                                    <template x-if="getUpcomingFollowups().length === 0">
+                                        <div class="text-center py-8 text-gray-400">
+                                            <span class="text-4xl">✅</span>
+                                            <p class="mt-2">Tidak ada follow-up dalam waktu dekat</p>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <!-- KPI Cards -->
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                                <template x-for="kpi in getDashboardKPIs()" :key="kpi.label">
+                                    <div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+                                        <div class="flex items-center justify-between mb-3">
+                                            <span class="text-2xl" x-text="kpi.icon"></span>
+                                            <span :class="kpi.trend > 0 ? 'text-green-600 bg-green-50' : kpi.trend < 0 ? 'text-red-600 bg-red-50' : 'text-gray-600 bg-gray-50'"
+                                                  class="text-xs font-medium px-2 py-1 rounded-full">
+                                                <span x-text="kpi.trend > 0 ? '+' : ''"></span><span x-text="kpi.trend"></span>%
+                                            </span>
+                                        </div>
+                                        <div class="text-2xl font-bold text-gray-800" x-text="kpi.value"></div>
+                                        <div class="text-sm text-gray-500 mt-1" x-text="kpi.label"></div>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- Quick Actions & Pipeline Summary -->
+                            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                                <!-- Quick Actions -->
+                                <div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+                                    <h3 class="font-semibold text-gray-800 mb-4">Quick Actions</h3>
+                                    <div class="space-y-2">
+                                        <template x-for="action in getQuickActions()" :key="action.label">
+                                            <button @click="currentPage = action.page"
+                                                    class="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-gray-50 transition-colors text-left">
+                                                <span class="text-lg" x-text="action.icon"></span>
+                                                <span class="text-sm text-gray-700" x-text="action.label"></span>
+                                            </button>
+                                        </template>
+                                    </div>
+                                </div>
+
+                                <!-- Pipeline Summary -->
+                                <template x-if="hasAccess('pipeline')">
+                                    <div class="lg:col-span-2 bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+                                        <div class="flex items-center justify-between mb-4">
+                                            <h3 class="font-semibold text-gray-800">Pipeline Summary</h3>
+                                            <button @click="currentPage = 'pipeline'" class="text-sm text-mandiri-blue hover:underline">
+                                                Detail →
+                                            </button>
+                                        </div>
+                                        <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                                            <template x-for="stage in pipelineStages" :key="stage.id">
+                                                <div class="text-center p-3 rounded-xl" :class="stage.bgClass">
+                                                    <div class="text-xl font-bold" :class="stage.textClass" x-text="getLeadsByStage(stage.id).length"></div>
+                                                    <div class="text-xs mt-1" :class="stage.textClass" x-text="stage.shortName"></div>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- Tariff Request Status (for Sales) -->
+                            <template x-if="hasAccess('tarif_tracking')">
+                                <div class="mt-6 bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+                                    <div class="flex items-center justify-between mb-4">
+                                        <h3 class="font-semibold text-gray-800">Status Pengajuan Tarif Saya</h3>
+                                        <button @click="currentPage = 'tarif_tracking'" class="text-sm text-mandiri-blue hover:underline">
+                                            Lihat Semua →
+                                        </button>
+                                    </div>
+                                    <div class="space-y-3">
+                                        <template x-for="req in getMyTariffRequests().slice(0, 3)" :key="req.id">
+                                            <div class="flex items-center justify-between p-3 rounded-lg bg-gray-50">
+                                                <div>
+                                                    <div class="font-medium text-gray-800" x-text="req.company"></div>
+                                                    <div class="text-sm text-gray-500" x-text="req.id + ' • ' + req.product"></div>
+                                                </div>
+                                                <span :class="getTariffStatusClass(req.status)" class="px-3 py-1 rounded-full text-xs font-medium"
+                                                      x-text="getTariffStatusName(req.status)"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+
+                    <!-- ==================== PIPELINE (Unified Leads & Pipeline) ==================== -->
+                    <template x-if="currentPage === 'pipeline'">
+                        <div>
+                            <!-- Header with View Toggle -->
+                            <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+                                <div class="flex items-center gap-2">
+                                    <button @click="pipelineView = 'kanban'" 
+                                            :class="pipelineView === 'kanban' ? 'bg-mandiri-blue text-white' : 'bg-white text-gray-600 hover:bg-gray-50'"
+                                            class="px-4 py-2 rounded-lg font-medium transition-colors border border-gray-200">
+                                        📊 Kanban
+                                    </button>
+                                    <button @click="pipelineView = 'table'" 
+                                            :class="pipelineView === 'table' ? 'bg-mandiri-blue text-white' : 'bg-white text-gray-600 hover:bg-gray-50'"
+                                            class="px-4 py-2 rounded-lg font-medium transition-colors border border-gray-200">
+                                        📋 Table
+                                    </button>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <select x-model="filterSegment" class="px-3 py-2 border border-gray-200 rounded-lg text-sm">
+                                        <option value="">Semua Segment</option>
+                                        <option value="corporate">Corporate</option>
+                                        <option value="commercial">Commercial</option>
+                                        <option value="sme">SME</option>
+                                        <option value="kelembagaan">Kelembagaan</option>
+                                    </select>
+                                    <select x-model="filterProduct" class="px-3 py-2 border border-gray-200 rounded-lg text-sm">
+                                        <option value="">Semua Produk</option>
+                                        <option value="Cash Management">Cash Management</option>
+                                        <option value="Trade Finance">Trade Finance</option>
+                                        <option value="Virtual Account">Virtual Account</option>
+                                        <option value="Bank Garansi">Bank Garansi</option>
+                                        <option value="Supply Chain Finance">Supply Chain Finance</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Kanban View -->
+                            <template x-if="pipelineView === 'kanban'">
+                                <div class="flex gap-4 overflow-x-auto pb-4 scrollbar-thin">
+                                    <template x-for="stage in pipelineStages" :key="stage.id">
+                                        <div class="flex-shrink-0 w-80">
+                                            <div class="rounded-xl overflow-hidden shadow-sm">
+                                                <!-- Column Header -->
+                                                <div class="px-4 py-3 flex items-center justify-between" :class="stage.headerClass">
+                                                    <div class="flex items-center gap-2">
+                                                        <span x-text="stage.icon"></span>
+                                                        <span class="font-semibold" x-text="stage.name"></span>
+                                                    </div>
+                                                    <div class="flex items-center gap-2">
+                                                        <span class="bg-white/20 px-2 py-0.5 rounded-full text-sm font-medium" 
+                                                              x-text="getFilteredLeadsByStage(stage.id).length"></span>
+                                                        <span class="text-xs opacity-75" x-text="formatCurrency(getStageValue(stage.id))"></span>
+                                                    </div>
+                                                </div>
+                                                <!-- Cards -->
+                                                <div class="p-3 space-y-3 kanban-column bg-gray-50">
+                                                    <template x-for="lead in getFilteredLeadsByStage(stage.id)" :key="lead.id">
+                                                        <div @click="openLeadDetail(lead)"
+                                                             class="lead-card bg-white rounded-lg p-4 shadow-sm border border-gray-100 hover:shadow-md hover:border-mandiri-blue/30 transition-all">
+                                                            <div class="flex items-start justify-between mb-2">
+                                                                <div class="font-semibold text-gray-800 text-sm leading-tight" x-text="lead.company"></div>
+                                                                <span :class="lead.daysInStage > 14 ? 'text-red-500 bg-red-50' : lead.daysInStage > 7 ? 'text-amber-500 bg-amber-50' : 'text-green-500 bg-green-50'"
+                                                                      class="text-xs font-medium px-1.5 py-0.5 rounded">
+                                                                    <span x-text="lead.daysInStage"></span>d
+                                                                </span>
+                                                            </div>
+                                                            <div class="text-xs text-gray-500 mb-1" x-text="lead.product"></div>
+                                                            <div class="text-xs text-gray-400 mb-3 font-mono" x-text="lead.id"></div>
+                                                            <div class="flex items-center justify-between">
+                                                                <span class="text-sm font-bold text-mandiri-blue" x-text="formatCurrency(lead.value)"></span>
+                                                                <div class="flex items-center gap-1">
+                                                                    <span class="text-sm" x-text="getUserById(lead.assignee)?.avatar || '👤'"></span>
+                                                                </div>
+                                                            </div>
+                                                            <template x-if="lead.nextFollowUp">
+                                                                <div class="mt-3 pt-3 border-t border-gray-100">
+                                                                    <div class="flex items-center gap-2 text-xs"
+                                                                         :class="isOverdue(lead.nextFollowUp) ? 'text-red-600' : 'text-gray-500'">
+                                                                        <span>📅</span>
+                                                                        <span x-text="formatDate(lead.nextFollowUp)"></span>
+                                                                    </div>
+                                                                </div>
+                                                            </template>
+                                                            <!-- Linked IDs -->
+                                                            <template x-if="lead.mandateId || lead.tariffRequestId">
+                                                                <div class="mt-2 pt-2 border-t border-gray-100 flex flex-wrap gap-1">
+                                                                    <template x-if="lead.mandateId">
+                                                                        <span class="text-xs bg-purple-50 text-purple-600 px-1.5 py-0.5 rounded" x-text="lead.mandateId"></span>
+                                                                    </template>
+                                                                    <template x-if="lead.tariffRequestId">
+                                                                        <span class="text-xs bg-amber-50 text-amber-600 px-1.5 py-0.5 rounded" x-text="lead.tariffRequestId"></span>
+                                                                    </template>
+                                                                </div>
+                                                            </template>
+                                                        </div>
+                                                    </template>
+                                                    <template x-if="getFilteredLeadsByStage(stage.id).length === 0">
+                                                        <div class="text-center py-8 text-gray-400 text-sm">
+                                                            Tidak ada pipeline
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+
+                            <!-- Table View -->
+                            <template x-if="pipelineView === 'table'">
+                                <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                                    <div class="overflow-x-auto">
+                                        <table class="w-full">
+                                            <thead class="bg-gray-50 border-b border-gray-200">
+                                                <tr>
+                                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Pipeline ID</th>
+                                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Company</th>
+                                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Product</th>
+                                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Value</th>
+                                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Stage</th>
+                                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Days</th>
+                                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Assignee</th>
+                                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Next Action</th>
+                                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Related</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-gray-100">
+                                                <template x-for="lead in getFilteredLeads()" :key="lead.id">
+                                                    <tr @click="openLeadDetail(lead)" class="hover:bg-gray-50 cursor-pointer transition-colors">
+                                                        <td class="px-4 py-3 text-sm font-mono text-mandiri-blue" x-text="lead.id"></td>
+                                                        <td class="px-4 py-3">
+                                                            <div class="font-medium text-gray-800" x-text="lead.company"></div>
+                                                            <div class="text-xs text-gray-500 capitalize" x-text="lead.segment"></div>
+                                                        </td>
+                                                        <td class="px-4 py-3 text-sm text-gray-600" x-text="lead.product"></td>
+                                                        <td class="px-4 py-3 text-sm font-semibold text-mandiri-blue" x-text="formatCurrency(lead.value)"></td>
+                                                        <td class="px-4 py-3">
+                                                            <span :class="getStageClass(lead.stage)" class="px-2 py-1 rounded-full text-xs font-medium"
+                                                                  x-text="getStageName(lead.stage)"></span>
+                                                        </td>
+                                                        <td class="px-4 py-3">
+                                                            <span :class="lead.daysInStage > 14 ? 'text-red-600' : lead.daysInStage > 7 ? 'text-amber-600' : 'text-green-600'"
+                                                                  class="text-sm font-medium" x-text="lead.daysInStage + 'd'"></span>
+                                                        </td>
+                                                        <td class="px-4 py-3">
+                                                            <div class="flex items-center gap-2">
+                                                                <span x-text="getUserById(lead.assignee)?.avatar || '👤'"></span>
+                                                                <span class="text-sm text-gray-700" x-text="getUserById(lead.assignee)?.name || '-'"></span>
+                                                            </div>
+                                                        </td>
+                                                        <td class="px-4 py-3 text-sm text-gray-600 max-w-[150px] truncate" x-text="lead.followUpAction || '-'"></td>
+                                                        <td class="px-4 py-3">
+                                                            <div class="flex flex-col gap-1">
+                                                                <template x-if="lead.mandateId">
+                                                                    <span class="text-xs bg-purple-50 text-purple-600 px-1.5 py-0.5 rounded" x-text="lead.mandateId"></span>
+                                                                </template>
+                                                                <template x-if="lead.tariffRequestId">
+                                                                    <span class="text-xs bg-amber-50 text-amber-600 px-1.5 py-0.5 rounded" x-text="lead.tariffRequestId"></span>
+                                                                </template>
+                                                                <template x-if="lead.companyId">
+                                                                    <span class="text-xs bg-green-50 text-green-600 px-1.5 py-0.5 rounded" x-text="lead.companyId"></span>
+                                                                </template>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+
+                    <!-- ==================== PENGAJUAN TARIF KHUSUS (with BEP Calculator) ==================== -->
+                    <template x-if="currentPage === 'pengajuan_tarif'">
+                        <div class="max-w-4xl mx-auto">
+                            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                                <!-- Header -->
+                                <div class="px-6 py-4 border-b border-gray-200 bg-gray-50">
+                                    <h3 class="font-semibold text-gray-800">Pengajuan Tarif Khusus</h3>
+                                    <p class="text-sm text-gray-500 mt-1">Hitung trade-off antara fee discount dengan komitmen saldo Giro</p>
+                                </div>
+
+                                <div class="p-6 space-y-6" x-data="tariffCalculator()">
+                                    <!-- Step 1: Select Pipeline -->
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        <div>
+                                            <label class="block text-sm font-medium text-gray-700 mb-2">Pipeline / Nasabah <span class="text-red-500">*</span></label>
+                                            <select x-model="selectedPipelineId" @change="loadPipelineData()" 
+                                                    class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-mandiri-blue">
+                                                <option value="">Pilih Pipeline...</option>
+                                                <template x-for="lead in $store.app.leads.filter(l => l.stage === 'negosiasi' && l.assignee === $store.app.currentUser?.id)" :key="lead.id">
+                                                    <option :value="lead.id" x-text="lead.company + ' (' + lead.id + ')'"></option>
+                                                </template>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="block text-sm font-medium text-gray-700 mb-2">Produk</label>
+                                            <select x-model="product" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-mandiri-blue">
+                                                <option value="">Pilih Produk...</option>
+                                                <option value="payroll">Payroll</option>
+                                                <option value="cash_management">Cash Management</option>
+                                                <option value="virtual_account">Virtual Account</option>
+                                                <option value="trade_finance">Trade Finance</option>
+                                                <option value="bank_garansi">Bank Garansi</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <!-- Step 2: Fee Structure -->
+                                    <div class="p-4 bg-blue-50 rounded-xl">
+                                        <h4 class="font-semibold text-gray-800 mb-4 flex items-center gap-2">
+                                            <span>💰</span> Struktur Fee
+                                        </h4>
+                                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                            <div>
+                                                <label class="block text-sm font-medium text-gray-700 mb-2">Fee Normal per Transaksi (Rp)</label>
+                                                <input type="number" x-model.number="feePerTrx" 
+                                                       class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-mandiri-blue"
+                                                       placeholder="2500">
+                                            </div>
+                                            <div>
+                                                <label class="block text-sm font-medium text-gray-700 mb-2">Estimasi Frekuensi / Bulan</label>
+                                                <input type="number" x-model.number="frequencyPerMonth" 
+                                                       class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-mandiri-blue"
+                                                       placeholder="1000">
+                                                <p class="text-xs text-gray-500 mt-1">Jumlah transaksi per bulan</p>
+                                            </div>
+                                            <div>
+                                                <label class="block text-sm font-medium text-gray-700 mb-2">Estimasi Volume / Bulan (Rp)</label>
+                                                <input type="text" :value="formatRupiah(volumePerMonth)" @input="volumePerMonth = parseRupiah($event.target.value)"
+                                                       class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-mandiri-blue"
+                                                       placeholder="10,000,000,000">
+                                                <p class="text-xs text-gray-500 mt-1">Nilai transaksi per bulan</p>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Step 3: Discount Request -->
+                                    <div class="p-4 bg-amber-50 rounded-xl">
+                                        <h4 class="font-semibold text-gray-800 mb-4 flex items-center gap-2">
+                                            <span>🏷️</span> Permintaan Diskon
+                                        </h4>
+                                        <div class="mb-4">
+                                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                                Diskon Fee yang Diminta: <span class="text-2xl font-bold text-amber-600" x-text="discountPercent + '%'"></span>
+                                            </label>
+                                            <input type="range" x-model.number="discountPercent" min="0" max="100" step="5"
+                                                   class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                                            <div class="flex justify-between text-xs text-gray-500 mt-1">
+                                                <span>0%</span>
+                                                <span>50%</span>
+                                                <span>100% (Free)</span>
+                                            </div>
+                                        </div>
+                                        <div class="grid grid-cols-2 gap-4 text-sm">
+                                            <div class="bg-white p-3 rounded-lg">
+                                                <div class="text-gray-500">Fee Normal / Bulan</div>
+                                                <div class="font-bold text-gray-800" x-text="formatRupiah(monthlyFeeNormal)"></div>
+                                            </div>
+                                            <div class="bg-white p-3 rounded-lg">
+                                                <div class="text-gray-500">Fee Setelah Diskon / Bulan</div>
+                                                <div class="font-bold text-green-600" x-text="formatRupiah(monthlyFeeDiscounted)"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Step 4: BEP Calculator -->
+                                    <div class="p-4 bg-green-50 rounded-xl">
+                                        <h4 class="font-semibold text-gray-800 mb-4 flex items-center gap-2">
+                                            <span>🧮</span> Kalkulasi BEP (Break-Even Point)
+                                        </h4>
+                                        
+                                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                                            <div>
+                                                <label class="block text-sm font-medium text-gray-700 mb-2">Fund Transfer Pricing (FTP) Rate</label>
+                                                <div class="flex items-center gap-2">
+                                                    <input type="number" x-model.number="ftpRate" step="0.1"
+                                                           class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-mandiri-blue"
+                                                           placeholder="4.0">
+                                                    <span class="text-gray-500">% / tahun</span>
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <label class="block text-sm font-medium text-gray-700 mb-2">Komitmen Additional Giro (Rp)</label>
+                                                <input type="text" :value="formatRupiah(giroCommitment)" @input="giroCommitment = parseRupiah($event.target.value)"
+                                                       class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-mandiri-blue"
+                                                       placeholder="5,000,000,000">
+                                            </div>
+                                        </div>
+
+                                        <!-- Calculation Results -->
+                                        <div class="bg-white rounded-xl p-4 border-2" :class="netPosition >= 0 ? 'border-green-300' : 'border-red-300'">
+                                            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                                                <div>
+                                                    <div class="text-xs text-gray-500 mb-1">Fee Loss / Tahun</div>
+                                                    <div class="text-lg font-bold text-red-600" x-text="formatRupiah(annualFeeLoss)"></div>
+                                                </div>
+                                                <div>
+                                                    <div class="text-xs text-gray-500 mb-1">NII Gain / Tahun</div>
+                                                    <div class="text-lg font-bold text-green-600" x-text="formatRupiah(annualNIIGain)"></div>
+                                                </div>
+                                                <div>
+                                                    <div class="text-xs text-gray-500 mb-1">Net Position</div>
+                                                    <div class="text-lg font-bold" :class="netPosition >= 0 ? 'text-green-600' : 'text-red-600'" 
+                                                         x-text="(netPosition >= 0 ? '+' : '') + formatRupiah(netPosition)"></div>
+                                                </div>
+                                                <div>
+                                                    <div class="text-xs text-gray-500 mb-1">BEP Giro</div>
+                                                    <div class="text-lg font-bold text-mandiri-blue" x-text="formatRupiah(bepGiro)"></div>
+                                                </div>
+                                            </div>
+                                            
+                                            <div class="mt-4 pt-4 border-t border-gray-200">
+                                                <div class="flex items-center justify-center gap-3 text-lg font-bold"
+                                                     :class="netPosition >= 0 ? 'text-green-600' : 'text-red-600'">
+                                                    <span x-text="netPosition >= 0 ? '✅' : '❌'"></span>
+                                                    <span x-text="netPosition >= 0 ? 'RECOMMENDED: APPROVE' : 'RECOMMENDED: REJECT'"></span>
+                                                </div>
+                                                <p class="text-center text-sm text-gray-500 mt-2" x-text="getRecommendationNote()"></p>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Justification -->
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">Justifikasi Bisnis</label>
+                                        <textarea x-model="justification" rows="3" 
+                                                  class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-mandiri-blue"
+                                                  placeholder="Jelaskan alasan bisnis untuk pengajuan tarif khusus ini..."></textarea>
+                                    </div>
+
+                                    <!-- Actions -->
+                                    <div class="flex justify-end gap-3 pt-4 border-t border-gray-200">
+                                        <button type="button" class="px-6 py-3 border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors">
+                                            Simpan Draft
+                                        </button>
+                                        <button @click="submitTariffRequest()" 
+                                                :disabled="netPosition < 0"
+                                                :class="netPosition >= 0 ? 'bg-mandiri-blue hover:bg-mandiri-dark' : 'bg-gray-300 cursor-not-allowed'"
+                                                class="px-6 py-3 text-white rounded-xl transition-colors">
+                                            Submit ke Portfolio
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- ==================== TARIF TRACKING (for Sales) ==================== -->
+                    <template x-if="currentPage === 'tarif_tracking'">
+                        <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                            <div class="px-6 py-4 border-b border-gray-200">
+                                <h3 class="font-semibold text-gray-800">Tracking Pengajuan Tarif</h3>
+                            </div>
+                            <div class="p-6">
+                                <div class="space-y-4">
+                                    <template x-for="req in getMyTariffRequests()" :key="req.id">
+                                        <div class="border border-gray-200 rounded-xl p-5 hover:border-mandiri-blue transition-colors">
+                                            <div class="flex items-start justify-between mb-4">
+                                                <div>
+                                                    <div class="font-semibold text-gray-800" x-text="req.company"></div>
+                                                    <div class="text-sm text-gray-500" x-text="req.product"></div>
+                                                    <div class="flex items-center gap-2 mt-2">
+                                                        <span class="text-xs font-mono bg-gray-100 px-2 py-1 rounded" x-text="req.id"></span>
+                                                        <template x-if="req.pipelineId">
+                                                            <span class="text-xs font-mono bg-blue-50 text-blue-600 px-2 py-1 rounded" x-text="req.pipelineId"></span>
+                                                        </template>
+                                                    </div>
+                                                </div>
+                                                <span :class="getTariffStatusClass(req.status)" class="px-3 py-1 rounded-full text-sm font-medium"
+                                                      x-text="getTariffStatusName(req.status)"></span>
+                                            </div>
+                                            
+                                            <!-- Progress Timeline -->
+                                            <div class="flex items-center gap-2 mb-4">
+                                                <template x-for="(step, idx) in getTariffSteps()" :key="step.id">
+                                                    <div class="flex items-center">
+                                                        <div class="flex flex-col items-center">
+                                                            <div class="w-8 h-8 rounded-full flex items-center justify-center text-sm"
+                                                                 :class="getTariffStepClass(req.status, step.id)">
+                                                                <span x-text="step.icon"></span>
+                                                            </div>
+                                                            <div class="text-xs mt-1 text-center" x-text="step.name"></div>
+                                                        </div>
+                                                        <template x-if="idx < getTariffSteps().length - 1">
+                                                            <div class="w-12 h-0.5 mx-1" :class="isStepCompleted(req.status, step.id) ? 'bg-green-500' : 'bg-gray-200'"></div>
+                                                        </template>
+                                                    </div>
+                                                </template>
+                                            </div>
+
+                                            <div class="grid grid-cols-4 gap-4 text-sm bg-gray-50 rounded-lg p-3">
+                                                <div>
+                                                    <div class="text-gray-500">Diskon</div>
+                                                    <div class="font-semibold text-amber-600" x-text="req.discountPercent + '%'"></div>
+                                                </div>
+                                                <div>
+                                                    <div class="text-gray-500">Komitmen Giro</div>
+                                                    <div class="font-semibold text-mandiri-blue" x-text="formatCurrency(req.giroCommitment)"></div>
+                                                </div>
+                                                <div>
+                                                    <div class="text-gray-500">Net Position</div>
+                                                    <div class="font-semibold" :class="req.bepAnalysis?.netPosition >= 0 ? 'text-green-600' : 'text-red-600'" 
+                                                         x-text="formatCurrency(req.bepAnalysis?.netPosition || 0)"></div>
+                                                </div>
+                                                <div>
+                                                    <div class="text-gray-500">Diajukan</div>
+                                                    <div class="font-medium" x-text="req.createdAt"></div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </template>
+                                    <template x-if="getMyTariffRequests().length === 0">
+                                        <div class="text-center py-12 text-gray-400">
+                                            <span class="text-5xl">📋</span>
+                                            <p class="mt-3">Belum ada pengajuan tarif</p>
+                                            <button @click="currentPage = 'pengajuan_tarif'" class="mt-4 px-4 py-2 bg-mandiri-blue text-white rounded-lg hover:bg-mandiri-dark transition-colors">
+                                                + Buat Pengajuan Baru
+                                            </button>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- ==================== LEADERBOARD ==================== -->
+                    <template x-if="currentPage === 'leaderboard'">
+                        <div class="space-y-6">
+                            <!-- Top 3 -->
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <template x-for="(user, index) in getLeaderboard().slice(0, 3)" :key="user.id">
+                                    <div :class="index === 0 ? 'md:order-2 ring-2 ring-mandiri-gold' : index === 1 ? 'md:order-1' : 'md:order-3'"
+                                         class="bg-white rounded-xl p-6 shadow-sm border border-gray-100 text-center relative overflow-hidden">
+                                        <div x-show="index === 0" class="absolute top-0 right-0 bg-mandiri-gold text-white px-3 py-1 text-xs font-bold rounded-bl-lg">
+                                            🏆 TOP 1
+                                        </div>
+                                        <div class="text-4xl mb-3" x-text="user.avatar"></div>
+                                        <div class="font-bold text-lg text-gray-800" x-text="user.name"></div>
+                                        <div class="text-sm text-gray-500 mb-3" x-text="user.dept"></div>
+                                        <div class="text-3xl font-bold text-mandiri-gold" x-text="user.points?.toLocaleString() || 0"></div>
+                                        <div class="text-sm text-gray-500">points</div>
+                                        <template x-if="user.streak > 0">
+                                            <div class="mt-3 flex justify-center items-center gap-1 text-orange-500">
+                                                <span>🔥</span>
+                                                <span class="text-sm font-medium" x-text="user.streak + ' day streak'"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- Full Leaderboard -->
+                            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                                <div class="px-6 py-4 border-b border-gray-200">
+                                    <h3 class="font-semibold text-gray-800">Full Rankings</h3>
+                                </div>
+                                <div class="divide-y divide-gray-100">
+                                    <template x-for="(user, index) in getLeaderboard()" :key="user.id">
+                                        <div class="flex items-center justify-between px-6 py-4 hover:bg-gray-50 transition-colors"
+                                             :class="user.id === currentUser.id ? 'bg-mandiri-light/30' : ''">
+                                            <div class="flex items-center gap-4">
+                                                <div class="w-8 h-8 flex items-center justify-center rounded-full font-bold"
+                                                     :class="index < 3 ? 'bg-mandiri-gold text-white' : 'bg-gray-100 text-gray-600'"
+                                                     x-text="index + 1"></div>
+                                                <span class="text-2xl" x-text="user.avatar"></span>
+                                                <div>
+                                                    <div class="font-medium text-gray-800" x-text="user.name"></div>
+                                                    <div class="text-sm text-gray-500" x-text="user.dept"></div>
+                                                </div>
+                                            </div>
+                                            <div class="flex items-center gap-4">
+                                                <template x-if="user.streak > 0">
+                                                    <div class="flex items-center gap-1 text-orange-500">
+                                                        <span>🔥</span>
+                                                        <span class="text-sm font-medium" x-text="user.streak"></span>
+                                                    </div>
+                                                </template>
+                                                <div class="text-right">
+                                                    <div class="font-bold text-gray-800" x-text="user.points?.toLocaleString() || 0"></div>
+                                                    <div class="text-xs text-gray-500">points</div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- ==================== MANDATE TRACKING ==================== -->
+                    <template x-if="currentPage === 'mandate_tracking'">
+                        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                            <h3 class="font-semibold text-gray-800 mb-4">Mandate Tracking</h3>
+                            <div class="space-y-4">
+                                <template x-for="mandate in mandates" :key="mandate.id">
+                                    <div class="border border-gray-200 rounded-xl p-5 hover:border-mandiri-blue transition-colors">
+                                        <div class="flex items-start justify-between mb-3">
+                                            <div>
+                                                <div class="font-semibold text-gray-800" x-text="mandate.company"></div>
+                                                <div class="text-sm text-gray-500" x-text="mandate.product"></div>
+                                                <div class="flex items-center gap-2 mt-2">
+                                                    <span class="text-xs font-mono bg-purple-50 text-purple-600 px-2 py-1 rounded" x-text="mandate.id"></span>
+                                                    <span class="text-xs font-mono bg-blue-50 text-blue-600 px-2 py-1 rounded" x-text="mandate.pipelineId"></span>
+                                                    <template x-if="mandate.companyId">
+                                                        <span class="text-xs font-mono bg-green-50 text-green-600 px-2 py-1 rounded" x-text="mandate.companyId"></span>
+                                                    </template>
+                                                </div>
+                                            </div>
+                                            <span :class="getMandateStatusClass(mandate.status)" class="px-3 py-1 rounded-full text-xs font-medium"
+                                                  x-text="getMandateStatusName(mandate.status)"></span>
+                                        </div>
+                                        <div class="flex items-center gap-4 text-sm text-gray-500">
+                                            <div class="flex items-center gap-1">
+                                                <span>📄</span>
+                                                <span x-text="mandate.documents.filter(d => d.status === 'verified').length + '/' + mandate.documents.length + ' docs verified'"></span>
+                                            </div>
+                                            <template x-if="mandate.implementorId">
+                                                <div class="flex items-center gap-1">
+                                                    <span>👷</span>
+                                                    <span x-text="getUserById(mandate.implementorId)?.name"></span>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- ==================== ANALISA TARIF (Portfolio) ==================== -->
+                    <template x-if="currentPage === 'analisa_tarif'">
+                        <div class="space-y-6">
+                            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                                <h3 class="font-semibold text-gray-800 mb-4">Queue Analisa Tarif</h3>
+                                <div class="space-y-4">
+                                    <template x-for="req in tariffRequests.filter(r => r.status === 'submitted')" :key="req.id">
+                                        <div class="border border-gray-200 rounded-xl p-5">
+                                            <div class="flex items-center justify-between mb-4">
+                                                <div>
+                                                    <div class="font-semibold text-gray-800" x-text="req.company"></div>
+                                                    <div class="text-sm text-gray-500" x-text="req.product + ' • ' + req.id"></div>
+                                                </div>
+                                                <span class="px-3 py-1 bg-amber-100 text-amber-700 rounded-full text-sm font-medium">
+                                                    Perlu Analisa
+                                                </span>
+                                            </div>
+                                            <div class="grid grid-cols-4 gap-4 text-sm bg-gray-50 rounded-lg p-3 mb-4">
+                                                <div>
+                                                    <div class="text-gray-500">Diskon</div>
+                                                    <div class="font-semibold text-amber-600" x-text="req.discountPercent + '%'"></div>
+                                                </div>
+                                                <div>
+                                                    <div class="text-gray-500">Komitmen Giro</div>
+                                                    <div class="font-semibold text-mandiri-blue" x-text="formatCurrency(req.giroCommitment)"></div>
+                                                </div>
+                                                <div>
+                                                    <div class="text-gray-500">Fee Loss / Tahun</div>
+                                                    <div class="font-semibold text-red-600" x-text="formatCurrency(req.annualFeeLoss)"></div>
+                                                </div>
+                                                <div>
+                                                    <div class="text-gray-500">Requester</div>
+                                                    <div class="font-medium" x-text="getUserById(req.requesterId)?.name"></div>
+                                                </div>
+                                            </div>
+                                            <button class="w-full py-2 bg-mandiri-blue text-white rounded-lg hover:bg-mandiri-dark transition-colors">
+                                                🧮 Analyze & Forward
+                                            </button>
+                                        </div>
+                                    </template>
+                                    <template x-if="tariffRequests.filter(r => r.status === 'submitted').length === 0">
+                                        <div class="text-center py-8 text-gray-400">
+                                            <span class="text-4xl">✅</span>
+                                            <p class="mt-2">Tidak ada request pending</p>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- ==================== APPROVAL TARIF ==================== -->
+                    <template x-if="currentPage === 'approval_tarif'">
+                        <div class="space-y-6">
+                            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                                <h3 class="font-semibold text-gray-800 mb-4">Pending Approvals</h3>
+                                <div class="space-y-4">
+                                    <template x-for="req in tariffRequests.filter(r => r.status === 'pending_approval')" :key="req.id">
+                                        <div class="border border-gray-200 rounded-xl p-5">
+                                            <div class="flex items-center justify-between mb-4">
+                                                <div>
+                                                    <div class="font-semibold text-lg text-gray-800" x-text="req.company"></div>
+                                                    <div class="text-sm text-gray-500" x-text="req.product + ' • ' + req.id"></div>
+                                                </div>
+                                                <span :class="req.discountPercent > 50 ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'"
+                                                      class="px-3 py-1 rounded-full text-sm font-medium">
+                                                    <span x-text="req.discountPercent"></span>% Discount
+                                                </span>
+                                            </div>
+                                            
+                                            <div class="bg-gray-50 rounded-xl p-4 mb-4">
+                                                <div class="grid grid-cols-2 md:grid-cols-5 gap-4 text-sm">
+                                                    <div>
+                                                        <div class="text-gray-500">Fee Loss/Year</div>
+                                                        <div class="font-semibold text-red-600" x-text="formatCurrency(req.bepAnalysis?.annualFeeLoss || 0)"></div>
+                                                    </div>
+                                                    <div>
+                                                        <div class="text-gray-500">NII Gain/Year</div>
+                                                        <div class="font-semibold text-green-600" x-text="formatCurrency(req.bepAnalysis?.annualNIIGain || 0)"></div>
+                                                    </div>
+                                                    <div>
+                                                        <div class="text-gray-500">Net Position</div>
+                                                        <div class="font-semibold" :class="req.bepAnalysis?.netPosition >= 0 ? 'text-green-600' : 'text-red-600'" 
+                                                             x-text="formatCurrency(req.bepAnalysis?.netPosition || 0)"></div>
+                                                    </div>
+                                                    <div>
+                                                        <div class="text-gray-500">BEP Giro</div>
+                                                        <div class="font-semibold text-mandiri-blue" x-text="formatCurrency(req.bepAnalysis?.bepGiro || 0)"></div>
+                                                    </div>
+                                                    <div>
+                                                        <div class="text-gray-500">Komitmen Giro</div>
+                                                        <div class="font-semibold text-mandiri-blue" x-text="formatCurrency(req.giroCommitment)"></div>
+                                                    </div>
+                                                </div>
+                                                <div class="mt-3 pt-3 border-t border-gray-200 flex items-center gap-2">
+                                                    <span :class="req.bepAnalysis?.recommendation === 'approve' ? 'text-green-600' : 'text-red-600'"
+                                                          x-text="req.bepAnalysis?.recommendation === 'approve' ? '✅ Recommended' : '❌ Not Recommended'"></span>
+                                                    <span class="text-sm text-gray-600" x-text="req.bepAnalysis?.notes"></span>
+                                                </div>
+                                            </div>
+
+                                            <div class="flex justify-end gap-3">
+                                                <button class="px-6 py-2 border border-red-200 text-red-600 rounded-lg hover:bg-red-50 transition-colors">
+                                                    Reject
+                                                </button>
+                                                <button class="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors">
+                                                    Approve
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </template>
+                                    <template x-if="tariffRequests.filter(r => r.status === 'pending_approval').length === 0">
+                                        <div class="text-center py-8 text-gray-400">
+                                            <span class="text-4xl">✅</span>
+                                            <p class="mt-2">Tidak ada approval pending</p>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- ==================== REPORTS ==================== -->
+                    <template x-if="currentPage === 'reports'">
+                        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                            <h3 class="font-semibold text-gray-800 mb-6">Reports</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                <template x-for="report in getAvailableReports()" :key="report.id">
+                                    <div class="border border-gray-200 rounded-xl p-5 hover:border-mandiri-blue hover:shadow-md transition-all cursor-pointer">
+                                        <div class="text-3xl mb-3" x-text="report.icon"></div>
+                                        <div class="font-semibold text-gray-800 mb-1" x-text="report.name"></div>
+                                        <div class="text-sm text-gray-500 mb-4" x-text="report.description"></div>
+                                        <button class="text-sm text-mandiri-blue font-medium hover:underline">
+                                            Generate Report →
+                                        </button>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- ==================== OTHER PAGES (Simplified) ==================== -->
+                    <template x-if="['lead_assignment', 'monitor_tarif', 'onboarding_queue', 'assign_mandate', 'implementation', 'upload_leads'].includes(currentPage)">
+                        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                            <div class="text-center py-12">
+                                <span class="text-5xl" x-text="menus.find(m => m.id === currentPage)?.icon || '📄'"></span>
+                                <h3 class="font-semibold text-gray-800 mt-4" x-text="getCurrentPageTitle()"></h3>
+                                <p class="text-gray-500 mt-2">Halaman ini sedang dalam pengembangan</p>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </main>
+        </div>
+    </template>
+
+    <!-- ==================== LEAD DETAIL MODAL ==================== -->
+    <template x-if="selectedLead">
+        <div class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" @click.self="selectedLead = null">
+            <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden">
+                <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+                    <div>
+                        <h2 class="text-xl font-bold text-gray-800" x-text="selectedLead.company"></h2>
+                        <div class="flex items-center gap-2 mt-1">
+                            <span class="text-sm font-mono text-mandiri-blue" x-text="selectedLead.id"></span>
+                            <template x-if="selectedLead.companyId">
+                                <span class="text-xs bg-green-50 text-green-600 px-2 py-0.5 rounded" x-text="selectedLead.companyId"></span>
+                            </template>
+                        </div>
+                    </div>
+                    <button @click="selectedLead = null" class="p-2 hover:bg-gray-100 rounded-full">
+                        <svg class="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="p-6 overflow-y-auto max-h-[calc(90vh-180px)]">
+                    <div class="flex items-center gap-3 mb-6">
+                        <span :class="getStageClass(selectedLead.stage)" class="px-4 py-2 rounded-full font-medium"
+                              x-text="getStageName(selectedLead.stage)"></span>
+                        <span class="text-sm text-gray-500" x-text="selectedLead.daysInStage + ' days in stage'"></span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 mb-6">
+                        <div class="bg-gray-50 rounded-xl p-4">
+                            <div class="text-sm text-gray-500 mb-1">Product</div>
+                            <div class="font-semibold text-gray-800" x-text="selectedLead.product"></div>
+                        </div>
+                        <div class="bg-gray-50 rounded-xl p-4">
+                            <div class="text-sm text-gray-500 mb-1">Value</div>
+                            <div class="font-semibold text-mandiri-blue" x-text="formatCurrency(selectedLead.value)"></div>
+                        </div>
+                        <div class="bg-gray-50 rounded-xl p-4">
+                            <div class="text-sm text-gray-500 mb-1">Segment</div>
+                            <div class="font-semibold text-gray-800 capitalize" x-text="selectedLead.segment"></div>
+                        </div>
+                        <div class="bg-gray-50 rounded-xl p-4">
+                            <div class="text-sm text-gray-500 mb-1">Assignee</div>
+                            <div class="flex items-center gap-2">
+                                <span x-text="getUserById(selectedLead.assignee)?.avatar || '👤'"></span>
+                                <span class="font-semibold text-gray-800" x-text="getUserById(selectedLead.assignee)?.name || '-'"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Related IDs -->
+                    <template x-if="selectedLead.mandateId || selectedLead.tariffRequestId">
+                        <div class="bg-blue-50 rounded-xl p-4 mb-6">
+                            <div class="text-sm font-medium text-gray-700 mb-2">Related Documents</div>
+                            <div class="flex flex-wrap gap-2">
+                                <template x-if="selectedLead.mandateId">
+                                    <span class="text-sm bg-purple-100 text-purple-700 px-3 py-1 rounded-full" x-text="'Mandate: ' + selectedLead.mandateId"></span>
+                                </template>
+                                <template x-if="selectedLead.tariffRequestId">
+                                    <span class="text-sm bg-amber-100 text-amber-700 px-3 py-1 rounded-full" x-text="'Tarif: ' + selectedLead.tariffRequestId"></span>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+
+                    <template x-if="selectedLead.nextFollowUp">
+                        <div class="bg-mandiri-light rounded-xl p-4 mb-6">
+                            <div class="flex items-center gap-3">
+                                <span class="text-2xl">📅</span>
+                                <div>
+                                    <div class="text-sm text-gray-600">Next Follow-up</div>
+                                    <div class="font-semibold text-gray-800" x-text="formatDate(selectedLead.nextFollowUp)"></div>
+                                    <div class="text-sm text-gray-600" x-text="selectedLead.followUpAction"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+
+                <div class="px-6 py-4 border-t border-gray-200 flex justify-between">
+                    <button class="px-4 py-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors">
+                        Mark as Drop
+                    </button>
+                    <div class="flex gap-3">
+                        <button class="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
+                            + Add Activity
+                        </button>
+                        <button class="px-4 py-2 bg-mandiri-blue text-white rounded-lg hover:bg-mandiri-dark transition-colors">
+                            Move to Next Stage
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <!-- ==================== ALPINE.JS APP ==================== -->
+    <script>
+        // Tariff Calculator Component
+        function tariffCalculator() {
+            return {
+                selectedPipelineId: '',
+                product: '',
+                feePerTrx: 2500,
+                frequencyPerMonth: 1000,
+                volumePerMonth: 10000000000,
+                discountPercent: 50,
+                ftpRate: 4.0,
+                giroCommitment: 5000000000,
+                justification: '',
+
+                get monthlyFeeNormal() {
+                    return this.feePerTrx * this.frequencyPerMonth;
+                },
+                get monthlyFeeDiscounted() {
+                    return this.monthlyFeeNormal * (1 - this.discountPercent / 100);
+                },
+                get annualFeeLoss() {
+                    return (this.monthlyFeeNormal - this.monthlyFeeDiscounted) * 12;
+                },
+                get annualNIIGain() {
+                    return this.giroCommitment * (this.ftpRate / 100);
+                },
+                get netPosition() {
+                    return this.annualNIIGain - this.annualFeeLoss;
+                },
+                get bepGiro() {
+                    if (this.ftpRate <= 0) return 0;
+                    return this.annualFeeLoss / (this.ftpRate / 100);
+                },
+
+                formatRupiah(value) {
+                    return new Intl.NumberFormat('id-ID').format(value || 0);
+                },
+                parseRupiah(str) {
+                    return parseInt(str.replace(/\D/g, '')) || 0;
+                },
+                getRecommendationNote() {
+                    if (this.netPosition >= 0) {
+                        return `Komitmen Giro Rp ${this.formatRupiah(this.giroCommitment)} menghasilkan NII yang cukup untuk menutup fee loss. Surplus: Rp ${this.formatRupiah(this.netPosition)}/tahun`;
+                    } else {
+                        return `Komitmen Giro tidak mencukupi. Minimal Rp ${this.formatRupiah(this.bepGiro)} untuk BEP, atau kurangi diskon.`;
+                    }
+                },
+                loadPipelineData() {
+                    // Load data from selected pipeline
+                },
+                submitTariffRequest() {
+                    alert('Pengajuan tarif berhasil disubmit! ID: TRF-2601-' + String(Math.floor(Math.random() * 9999)).padStart(4, '0'));
+                }
+            };
+        }
+
+        // Main App
+        function museApp() {
+            return {
+                // Auth State
+                currentUser: null,
+                loginStep: 1,
+                selectedRoleGroup: null,
+                selectedUser: null,
+
+                // UI State
+                sidebarOpen: true,
+                currentPage: 'dashboard',
+                pipelineView: 'kanban',
+                selectedLead: null,
+                filterSegment: '',
+                filterProduct: '',
+
+                // Role Groups
+                roleGroups: [
+                    { id: 'executive', label: 'Executive', icon: '👔', roles: ['gh_tbw'], description: 'Group Head TBW' },
+                    { id: 'sales', label: 'Sales', icon: '💼', roles: ['sales_head', 'sales_officer'], description: 'Sales Head & Officers' },
+                    { id: 'portfolio', label: 'Portfolio', icon: '📊', roles: ['portfolio_head', 'portfolio_officer'], description: 'Portfolio Management' },
+                    { id: 'implementation', label: 'Implementation', icon: '🔧', roles: ['tl_implementor', 'implementor'], description: 'Implementation Team' },
+                    { id: 'onboarding', label: 'Onboarding', icon: '📋', roles: ['onboarding_clerk'], description: 'Document Verification' }
+                ],
+
+                // Role Definitions
+                roles: [
+                    { id: 'gh_tbw', name: 'Group Head TBW', level: 'SVP' },
+                    { id: 'sales_head', name: 'Sales Head', level: 'VP' },
+                    { id: 'sales_officer', name: 'Sales Officer', level: 'Officer' },
+                    { id: 'implementor', name: 'Implementor', level: 'Officer' },
+                    { id: 'tl_implementor', name: 'TL Implementor', level: 'Manager' },
+                    { id: 'portfolio_head', name: 'Portfolio Head', level: 'VP' },
+                    { id: 'portfolio_officer', name: 'Portfolio Officer', level: 'Officer' },
+                    { id: 'onboarding_clerk', name: 'Onboarding Clerk', level: 'Officer' }
+                ],
+
+                // Pipeline Stages (5-Cycle + Drop)
+                pipelineStages: [
+                    { id: 'opportunity', name: 'Opportunity Gathering', shortName: 'Opportunity', icon: '🔍', bgClass: 'bg-indigo-50', textClass: 'text-indigo-700', headerClass: 'bg-indigo-600 text-white' },
+                    { id: 'solutioning', name: 'Solutioning', shortName: 'Solution', icon: '💡', bgClass: 'bg-sky-50', textClass: 'text-sky-700', headerClass: 'bg-sky-600 text-white' },
+                    { id: 'negosiasi', name: 'Negosiasi', shortName: 'Nego', icon: '🤝', bgClass: 'bg-amber-50', textClass: 'text-amber-700', headerClass: 'bg-amber-500 text-white' },
+                    { id: 'won', name: 'Won Deal', shortName: 'Won', icon: '🎉', bgClass: 'bg-emerald-50', textClass: 'text-emerald-700', headerClass: 'bg-emerald-600 text-white' },
+                    { id: 'live', name: 'Live', shortName: 'Live', icon: '🚀', bgClass: 'bg-mandiri-blue', textClass: 'text-white', headerClass: 'bg-mandiri-dark text-white' },
+                    { id: 'drop', name: 'Drop', shortName: 'Drop', icon: '❌', bgClass: 'bg-red-50', textClass: 'text-red-700', headerClass: 'bg-red-600 text-white' }
+                ],
+
+                // Menu Access - CLEANED UP (removed redundant "leads" menu)
+                menuAccess: {
+                    dashboard: ['gh_tbw', 'sales_head', 'sales_officer', 'implementor', 'tl_implementor', 'portfolio_head', 'portfolio_officer', 'onboarding_clerk'],
+                    pipeline: ['sales_head', 'sales_officer', 'implementor'],
+                    leaderboard: ['gh_tbw', 'sales_head', 'sales_officer', 'implementor'],
+                    reports: ['gh_tbw', 'sales_head', 'sales_officer', 'implementor', 'tl_implementor', 'portfolio_head', 'portfolio_officer', 'onboarding_clerk'],
+                    lead_assignment: ['sales_head'],
+                    pengajuan_tarif: ['sales_officer', 'implementor'],
+                    tarif_tracking: ['sales_officer', 'implementor'],
+                    analisa_tarif: ['portfolio_head', 'portfolio_officer'],
+                    approval_tarif: ['gh_tbw', 'sales_head'],
+                    monitor_tarif: ['gh_tbw', 'sales_head', 'portfolio_head'],
+                    mandate_tracking: ['sales_head', 'sales_officer', 'implementor'],
+                    onboarding_queue: ['onboarding_clerk'],
+                    assign_mandate: ['tl_implementor'],
+                    implementation: ['implementor', 'tl_implementor'],
+                    upload_leads: ['portfolio_head', 'portfolio_officer']
+                },
+
+                // Menu Definitions - CLEANED UP
+                menus: [
+                    { id: 'dashboard', label: 'Dashboard', icon: '📊' },
+                    { id: 'pipeline', label: 'Pipeline', icon: '📈' },
+                    { id: 'leaderboard', label: 'Leaderboard', icon: '🏆' },
+                    { id: 'lead_assignment', label: 'Lead Assignment', icon: '📤' },
+                    { id: 'pengajuan_tarif', label: 'Pengajuan Tarif', icon: '💰' },
+                    { id: 'tarif_tracking', label: 'Status Tarif', icon: '📍' },
+                    { id: 'analisa_tarif', label: 'Analisa Tarif', icon: '🧮' },
+                    { id: 'approval_tarif', label: 'Approval Tarif', icon: '✅' },
+                    { id: 'monitor_tarif', label: 'Monitor Tarif', icon: '👁️' },
+                    { id: 'mandate_tracking', label: 'Mandate Tracking', icon: '📋' },
+                    { id: 'onboarding_queue', label: 'Onboarding Queue', icon: '📝' },
+                    { id: 'assign_mandate', label: 'Assign Mandate', icon: '🎯' },
+                    { id: 'implementation', label: 'Implementation', icon: '🔧' },
+                    { id: 'upload_leads', label: 'Upload Leads', icon: '⬆️' },
+                    { id: 'reports', label: 'Reports', icon: '📑' }
+                ],
+
+                // Users (43 users - abbreviated for code length)
+                users: [
+                    { id: 'u01', name: 'Fauziah Anna', role: 'gh_tbw', dept: 'TBW Group', avatar: '👩‍💼', points: 0 },
+                    { id: 'u02', name: 'Ashadi Septiaji', role: 'sales_head', dept: 'Corporate Sales', avatar: '👔', points: 1890 },
+                    { id: 'u03', name: 'Febriano YY Kolanus', role: 'sales_head', dept: 'Commercial Sales', avatar: '👔', points: 2100 },
+                    { id: 'u04', name: 'R Yuniarti Siddik', role: 'sales_head', dept: 'Kelembagaan Sales', avatar: '👩‍💼', points: 1950 },
+                    { id: 'u05', name: 'Rizcky', role: 'sales_officer', dept: 'Corporate Sales', avatar: '👨‍💼', points: 2450, streak: 7 },
+                    { id: 'u06', name: 'Asih', role: 'sales_officer', dept: 'Corporate Sales', avatar: '👩‍💼', points: 2280, streak: 5 },
+                    { id: 'u07', name: 'Miranti', role: 'sales_officer', dept: 'Corporate Sales', avatar: '👩‍💼', points: 2150, streak: 3 },
+                    { id: 'u08', name: 'Jimmy', role: 'sales_officer', dept: 'Corporate Sales', avatar: '👨‍💼', points: 1980, streak: 0 },
+                    { id: 'u09', name: 'Irlanda', role: 'sales_officer', dept: 'Corporate Sales', avatar: '👩‍💼', points: 1850, streak: 2 },
+                    { id: 'u10', name: 'Ning', role: 'sales_officer', dept: 'Commercial Sales', avatar: '👩‍💼', points: 2320, streak: 6 },
+                    { id: 'u11', name: 'Nico', role: 'sales_officer', dept: 'Commercial Sales', avatar: '👨‍💼', points: 2180, streak: 4 },
+                    { id: 'u12', name: 'Kevin', role: 'sales_officer', dept: 'Commercial Sales', avatar: '👨‍💼', points: 2050, streak: 1 },
+                    { id: 'u17', name: 'Ronald', role: 'sales_officer', dept: 'Kelembagaan Sales', avatar: '👨‍💼', points: 2200, streak: 5 },
+                    { id: 'u18', name: 'Omar', role: 'sales_officer', dept: 'Kelembagaan Sales', avatar: '👨‍💼', points: 2080, streak: 3 },
+                    { id: 'u19', name: 'Dwi Eka', role: 'sales_officer', dept: 'Kelembagaan Sales', avatar: '👩‍💼', points: 1950, streak: 1 },
+                    { id: 'u24', name: 'Alfa Masjita', role: 'portfolio_head', dept: 'Portfolio Corporate', avatar: '👔' },
+                    { id: 'u25', name: 'Sholeh Syuhada', role: 'portfolio_head', dept: 'Portfolio Commercial', avatar: '👔' },
+                    { id: 'u27', name: 'Edwin', role: 'portfolio_officer', dept: 'Portfolio Corporate', avatar: '👨‍💻' },
+                    { id: 'u28', name: 'Bella', role: 'portfolio_officer', dept: 'Portfolio Corporate', avatar: '👩‍💻' },
+                    { id: 'u33', name: 'Dedi Kurniawan', role: 'tl_implementor', dept: 'Implementation Corporate', avatar: '👨‍🔧' },
+                    { id: 'u34', name: 'Arief Harmano', role: 'tl_implementor', dept: 'Implementation Commercial', avatar: '👨‍🔧' },
+                    { id: 'u36', name: 'Dhandi Rizky', role: 'implementor', dept: 'Implementation Corporate', avatar: '👨‍💻', points: 1800, streak: 3 },
+                    { id: 'u37', name: 'Ghani Casyidi', role: 'implementor', dept: 'Implementation Corporate', avatar: '👨‍💻', points: 1650, streak: 2 },
+                    { id: 'u38', name: 'Indah Sulistyorini', role: 'implementor', dept: 'Implementation Commercial', avatar: '👩‍💻', points: 1720, streak: 4 },
+                    { id: 'u41', name: 'Pratiwi Herdyaningsih', role: 'onboarding_clerk', dept: 'Onboarding', avatar: '👩‍💻' }
+                ],
+
+                // Leads/Pipeline Data - with proper ID structure
+                // ID Format: PL-YYMM-XXXX (Pipeline), MND-YYMM-XXXX (Mandate), TRF-YYMM-XXXX (Tariff), CID-XXXXX (Company after Live)
+                leads: [
+                    { id: 'PL-2601-0001', company: 'PT Pertamina (Persero)', segment: 'corporate', product: 'Cash Management', value: 8500000000, stage: 'negosiasi', assignee: 'u05', daysInStage: 8, nextFollowUp: '2026-01-06', followUpAction: 'Negosiasi final pricing dengan CFO', tariffRequestId: 'TRF-2601-0001', createdAt: '2025-12-15' },
+                    { id: 'PL-2601-0002', company: 'PT Telkom Indonesia', segment: 'corporate', product: 'Virtual Account', value: 5200000000, stage: 'won', assignee: 'u06', daysInStage: 3, mandateId: 'MND-2601-0001', createdAt: '2025-11-20' },
+                    { id: 'PL-2601-0003', company: 'PT PLN (Persero)', segment: 'corporate', product: 'Trade Finance', value: 12000000000, stage: 'solutioning', assignee: 'u05', daysInStage: 12, nextFollowUp: '2026-01-08', followUpAction: 'Presentasi solusi SCF ke tim treasury', createdAt: '2025-12-01' },
+                    { id: 'PL-2601-0004', company: 'RS Hermina Group', segment: 'commercial', product: 'Cash Management', value: 1800000000, stage: 'opportunity', assignee: 'u10', daysInStage: 5, nextFollowUp: '2026-01-07', followUpAction: 'Initial call untuk validasi kebutuhan', createdAt: '2025-12-28' },
+                    { id: 'PL-2601-0005', company: 'PT Indosat Ooredoo', segment: 'corporate', product: 'Bank Garansi', value: 3500000000, stage: 'negosiasi', assignee: 'u07', daysInStage: 15, nextFollowUp: '2026-01-05', followUpAction: 'Follow up persetujuan board', createdAt: '2025-11-15' },
+                    { id: 'PL-2512-0045', company: 'PT Astra International', segment: 'corporate', product: 'Cash Management', value: 9800000000, stage: 'live', assignee: 'u08', daysInStage: 45, mandateId: 'MND-2512-0003', companyId: 'CID-00128', createdAt: '2025-10-01' },
+                    { id: 'PL-2601-0006', company: 'PT Gudang Garam', segment: 'corporate', product: 'Virtual Account', value: 4200000000, stage: 'solutioning', assignee: 'u09', daysInStage: 7, nextFollowUp: '2026-01-09', followUpAction: 'Demo produk VA', createdAt: '2025-12-20' },
+                    { id: 'PL-2601-0007', company: 'Universitas Indonesia', segment: 'kelembagaan', product: 'Virtual Account', value: 2100000000, stage: 'opportunity', assignee: 'u17', daysInStage: 3, nextFollowUp: '2026-01-10', followUpAction: 'Meeting dengan bagian keuangan', createdAt: '2025-12-30' },
+                    { id: 'PL-2601-0008', company: 'PT Mayora Indah', segment: 'commercial', product: 'Trade Finance', value: 2800000000, stage: 'won', assignee: 'u11', daysInStage: 5, mandateId: 'MND-2601-0002', createdAt: '2025-11-25' },
+                    { id: 'PL-2601-0009', company: 'PT Kalbe Farma', segment: 'corporate', product: 'Supply Chain Finance', value: 6500000000, stage: 'negosiasi', assignee: 'u05', daysInStage: 10, nextFollowUp: '2026-01-07', followUpAction: 'Negosiasi tenor SCF', tariffRequestId: 'TRF-2601-0002', createdAt: '2025-12-10' },
+                    { id: 'PL-2601-0010', company: 'BPJS Kesehatan', segment: 'kelembagaan', product: 'Cash Management', value: 7800000000, stage: 'solutioning', assignee: 'u18', daysInStage: 9, nextFollowUp: '2026-01-11', followUpAction: 'Presentasi ke direksi', createdAt: '2025-12-18' },
+                    { id: 'PL-2510-0089', company: 'PT Sampoerna', segment: 'corporate', product: 'Cash Management', value: 11000000000, stage: 'live', assignee: 'u07', daysInStage: 60, mandateId: 'MND-2510-0089', companyId: 'CID-00156', createdAt: '2025-09-15' },
+                    { id: 'PL-2601-0011', company: 'PT Garuda Indonesia', segment: 'corporate', product: 'Trade Finance', value: 3200000000, stage: 'drop', assignee: 'u08', daysInStage: 25, createdAt: '2025-11-01' }
+                ],
+
+                // Mandates
+                mandates: [
+                    { id: 'MND-2601-0001', pipelineId: 'PL-2601-0002', company: 'PT Telkom Indonesia', product: 'Virtual Account', status: 'pending_assign', salesId: 'u06', onboardingClerkId: 'u41', documents: [{ name: 'Form Aplikasi', status: 'verified' }, { name: 'PKS', status: 'verified' }, { name: 'KTP Pengurus', status: 'verified' }] },
+                    { id: 'MND-2601-0002', pipelineId: 'PL-2601-0008', company: 'PT Mayora Indah', product: 'Trade Finance', status: 'pending_docs', salesId: 'u11', documents: [{ name: 'Form Aplikasi', status: 'verified' }, { name: 'PKS', status: 'pending' }, { name: 'NPWP', status: 'pending' }] },
+                    { id: 'MND-2512-0003', pipelineId: 'PL-2512-0045', company: 'PT Astra International', product: 'Cash Management', status: 'completed', salesId: 'u08', implementorId: 'u36', companyId: 'CID-00128', documents: [{ name: 'Form Aplikasi', status: 'verified' }, { name: 'PKS', status: 'verified' }, { name: 'Berita Acara', status: 'verified' }] },
+                    { id: 'MND-2510-0089', pipelineId: 'PL-2510-0089', company: 'PT Sampoerna', product: 'Cash Management', status: 'completed', salesId: 'u07', implementorId: 'u37', companyId: 'CID-00156', documents: [{ name: 'Form Aplikasi', status: 'verified' }, { name: 'PKS', status: 'verified' }] }
+                ],
+
+                // Tariff Requests - with proper BEP calculation data
+                tariffRequests: [
+                    { 
+                        id: 'TRF-2601-0001', 
+                        pipelineId: 'PL-2601-0001', 
+                        company: 'PT Pertamina (Persero)', 
+                        product: 'Cash Management', 
+                        feePerTrx: 2500,
+                        frequencyPerMonth: 1000,
+                        discountPercent: 100, // Free payroll
+                        giroCommitment: 10000000000,
+                        annualFeeLoss: 30000000, // 2500 x 1000 x 12
+                        status: 'pending_approval', 
+                        requesterId: 'u05', 
+                        bepAnalysis: { 
+                            ftpRate: 4.0, 
+                            annualFeeLoss: 30000000,
+                            annualNIIGain: 400000000, // 10B x 4%
+                            netPosition: 370000000, // Surplus
+                            bepGiro: 750000000, // 30M / 4%
+                            recommendation: 'approve', 
+                            notes: 'Komitmen Giro Rp 10B menghasilkan NII Rp 400jt/tahun, jauh melebihi fee loss Rp 30jt/tahun' 
+                        }, 
+                        createdAt: '2026-01-02' 
+                    },
+                    { 
+                        id: 'TRF-2601-0002', 
+                        pipelineId: 'PL-2601-0009', 
+                        company: 'PT Kalbe Farma', 
+                        product: 'Supply Chain Finance', 
+                        feePerTrx: 5000,
+                        frequencyPerMonth: 500,
+                        discountPercent: 60, 
+                        giroCommitment: 3000000000,
+                        annualFeeLoss: 18000000, // 5000 x 500 x 12 x 60%
+                        status: 'submitted', 
+                        requesterId: 'u05', 
+                        bepAnalysis: null, 
+                        createdAt: '2026-01-03' 
+                    }
+                ],
+
+                // Methods
+                selectRoleGroup(group) {
+                    this.selectedRoleGroup = group;
+                    this.loginStep = 2;
+                    this.selectedUser = null;
+                },
+
+                getGroupRoles() {
+                    if (!this.selectedRoleGroup) return [];
+                    return this.roles.filter(r => this.selectedRoleGroup.roles.includes(r.id));
+                },
+
+                getUsersByRole(roleId) {
+                    return this.users.filter(u => u.role === roleId);
+                },
+
+                login() {
+                    if (this.selectedUser) {
+                        this.currentUser = this.selectedUser;
+                        this.currentPage = 'dashboard';
+                        this.loginStep = 1;
+                        this.selectedRoleGroup = null;
+                        this.selectedUser = null;
+                        // Store for tariff calculator access
+                        Alpine.store('app', { leads: this.leads, currentUser: this.currentUser });
+                    }
+                },
+
+                logout() {
+                    this.currentUser = null;
+                    this.currentPage = 'dashboard';
+                    this.selectedLead = null;
+                },
+
+                getRoleName(roleId) {
+                    return this.roles.find(r => r.id === roleId)?.name || roleId;
+                },
+
+                getUserById(userId) {
+                    return this.users.find(u => u.id === userId);
+                },
+
+                hasAccess(menuId) {
+                    return this.menuAccess[menuId]?.includes(this.currentUser?.role);
+                },
+
+                getAccessibleMenus() {
+                    return this.menus.filter(m => this.hasAccess(m.id));
+                },
+
+                getCurrentPageTitle() {
+                    return this.menus.find(m => m.id === this.currentPage)?.label || 'Dashboard';
+                },
+
+                getCurrentDate() {
+                    return new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+                },
+
+                getDashboardKPIs() {
+                    const role = this.currentUser?.role;
+                    if (role === 'gh_tbw') {
+                        return [
+                            { icon: '📈', value: 'Rp 125.8B', label: 'Total Pipeline Value', trend: 12 },
+                            { icon: '🎯', value: '78%', label: 'Target Achievement', trend: 5 },
+                            { icon: '✅', value: '45', label: 'Won Deals MTD', trend: 8 },
+                            { icon: '⏳', value: '12', label: 'Pending Approvals', trend: -3 }
+                        ];
+                    } else if (role === 'sales_head') {
+                        return [
+                            { icon: '📈', value: 'Rp 42.5B', label: 'Team Pipeline', trend: 15 },
+                            { icon: '🎯', value: '82%', label: 'Target Achievement', trend: 7 },
+                            { icon: '✅', value: '18', label: 'Team Won Deals', trend: 10 },
+                            { icon: '👥', value: '156', label: 'Active Pipeline', trend: 4 }
+                        ];
+                    } else if (role === 'sales_officer' || role === 'implementor') {
+                        return [
+                            { icon: '📈', value: 'Rp 28.5B', label: 'My Pipeline', trend: 18 },
+                            { icon: '🎯', value: '85%', label: 'Target Achievement', trend: 12 },
+                            { icon: '✅', value: '8', label: 'Won Deals MTD', trend: 25 },
+                            { icon: '📅', value: '5', label: 'Follow-ups Today', trend: 0 }
+                        ];
+                    } else if (role === 'portfolio_head' || role === 'portfolio_officer') {
+                        return [
+                            { icon: '👥', value: '2,450', label: 'Total Pipeline', trend: 8 },
+                            { icon: '📤', value: '580', label: 'Distributed MTD', trend: 15 },
+                            { icon: '📊', value: '32%', label: 'Conversion Rate', trend: 3 },
+                            { icon: '🧮', value: '8', label: 'Pending Analysis', trend: -2 }
+                        ];
+                    } else if (role === 'tl_implementor') {
+                        return [
+                            { icon: '📋', value: '24', label: 'Active Mandates', trend: 5 },
+                            { icon: '⏳', value: '6', label: 'Pending Assignment', trend: -10 },
+                            { icon: '✅', value: '12', label: 'Completed MTD', trend: 20 },
+                            { icon: '👥', value: '5', label: 'Team Members', trend: 0 }
+                        ];
+                    } else if (role === 'onboarding_clerk') {
+                        return [
+                            { icon: '📋', value: '8', label: 'Pending Verification', trend: -5 },
+                            { icon: '✅', value: '45', label: 'Verified MTD', trend: 12 },
+                            { icon: '↩️', value: '3', label: 'Returned MTD', trend: -15 },
+                            { icon: '⏱️', value: '2.5h', label: 'Avg Processing Time', trend: -8 }
+                        ];
+                    }
+                    return [];
+                },
+
+                getQuickActions() {
+                    const actions = [];
+                    if (this.hasAccess('pipeline')) actions.push({ icon: '📈', label: 'View Pipeline', page: 'pipeline' });
+                    if (this.hasAccess('pengajuan_tarif')) actions.push({ icon: '💰', label: 'Pengajuan Tarif', page: 'pengajuan_tarif' });
+                    if (this.hasAccess('tarif_tracking')) actions.push({ icon: '📍', label: 'Status Tarif Saya', page: 'tarif_tracking' });
+                    if (this.hasAccess('onboarding_queue')) actions.push({ icon: '📋', label: 'Verification Queue', page: 'onboarding_queue' });
+                    if (this.hasAccess('assign_mandate')) actions.push({ icon: '🎯', label: 'Assign Mandates', page: 'assign_mandate' });
+                    if (this.hasAccess('upload_leads')) actions.push({ icon: '⬆️', label: 'Upload Pipeline', page: 'upload_leads' });
+                    return actions.slice(0, 4);
+                },
+
+                getUpcomingFollowups() {
+                    const userId = this.currentUser?.id;
+                    const role = this.currentUser?.role;
+                    let filteredLeads = this.leads.filter(l => l.nextFollowUp && l.stage !== 'drop' && l.stage !== 'live');
+                    if (role === 'sales_officer' || role === 'implementor') {
+                        filteredLeads = filteredLeads.filter(l => l.assignee === userId);
+                    }
+                    return filteredLeads.sort((a, b) => new Date(a.nextFollowUp) - new Date(b.nextFollowUp)).slice(0, 5);
+                },
+
+                getLeadsByStage(stageId) {
+                    return this.leads.filter(l => l.stage === stageId);
+                },
+
+                getFilteredLeadsByStage(stageId) {
+                    let filtered = this.leads.filter(l => l.stage === stageId);
+                    const role = this.currentUser?.role;
+                    if (role === 'sales_officer') {
+                        filtered = filtered.filter(l => l.assignee === this.currentUser.id);
+                    }
+                    if (this.filterSegment) {
+                        filtered = filtered.filter(l => l.segment === this.filterSegment);
+                    }
+                    if (this.filterProduct) {
+                        filtered = filtered.filter(l => l.product === this.filterProduct);
+                    }
+                    return filtered;
+                },
+
+                getFilteredLeads() {
+                    let filtered = [...this.leads].filter(l => l.stage !== 'drop');
+                    const role = this.currentUser?.role;
+                    if (role === 'sales_officer') {
+                        filtered = filtered.filter(l => l.assignee === this.currentUser.id);
+                    }
+                    if (this.filterSegment) {
+                        filtered = filtered.filter(l => l.segment === this.filterSegment);
+                    }
+                    if (this.filterProduct) {
+                        filtered = filtered.filter(l => l.product === this.filterProduct);
+                    }
+                    return filtered;
+                },
+
+                getStageValue(stageId) {
+                    return this.getFilteredLeadsByStage(stageId).reduce((sum, l) => sum + l.value, 0);
+                },
+
+                getStageClass(stageId) {
+                    const classes = {
+                        opportunity: 'stage-opportunity',
+                        solutioning: 'stage-solutioning',
+                        negosiasi: 'stage-negosiasi',
+                        won: 'stage-won',
+                        live: 'stage-live',
+                        drop: 'stage-drop'
+                    };
+                    return classes[stageId] || '';
+                },
+
+                getStageColorClass(stageId) {
+                    const classes = {
+                        opportunity: 'bg-indigo-500',
+                        solutioning: 'bg-sky-500',
+                        negosiasi: 'bg-amber-500',
+                        won: 'bg-emerald-500',
+                        live: 'bg-mandiri-blue',
+                        drop: 'bg-red-500'
+                    };
+                    return classes[stageId] || 'bg-gray-500';
+                },
+
+                getStageName(stageId) {
+                    return this.pipelineStages.find(s => s.id === stageId)?.name || stageId;
+                },
+
+                getMandateStatusClass(status) {
+                    const classes = {
+                        pending_docs: 'bg-amber-100 text-amber-700',
+                        docs_returned: 'bg-red-100 text-red-700',
+                        pending_assign: 'bg-blue-100 text-blue-700',
+                        assigned: 'bg-purple-100 text-purple-700',
+                        in_progress: 'bg-indigo-100 text-indigo-700',
+                        completed: 'bg-green-100 text-green-700'
+                    };
+                    return classes[status] || 'bg-gray-100 text-gray-700';
+                },
+
+                getMandateStatusName(status) {
+                    const names = {
+                        pending_docs: 'Pending Docs',
+                        docs_returned: 'Returned',
+                        pending_assign: 'Ready to Assign',
+                        assigned: 'Assigned',
+                        in_progress: 'In Progress',
+                        completed: 'Completed'
+                    };
+                    return names[status] || status;
+                },
+
+                getTariffStatusClass(status) {
+                    const classes = {
+                        draft: 'bg-gray-100 text-gray-700',
+                        submitted: 'bg-blue-100 text-blue-700',
+                        analyzing: 'bg-purple-100 text-purple-700',
+                        pending_approval: 'bg-amber-100 text-amber-700',
+                        approved: 'bg-green-100 text-green-700',
+                        rejected: 'bg-red-100 text-red-700'
+                    };
+                    return classes[status] || 'bg-gray-100 text-gray-700';
+                },
+
+                getTariffStatusName(status) {
+                    const names = {
+                        draft: 'Draft',
+                        submitted: 'Submitted',
+                        analyzing: 'Analyzing',
+                        pending_approval: 'Pending Approval',
+                        approved: 'Approved',
+                        rejected: 'Rejected'
+                    };
+                    return names[status] || status;
+                },
+
+                getTariffSteps() {
+                    return [
+                        { id: 'submitted', name: 'Submitted', icon: '📤' },
+                        { id: 'analyzing', name: 'Analyzing', icon: '🧮' },
+                        { id: 'pending_approval', name: 'Approval', icon: '⏳' },
+                        { id: 'approved', name: 'Approved', icon: '✅' }
+                    ];
+                },
+
+                getTariffStepClass(currentStatus, stepId) {
+                    const order = ['submitted', 'analyzing', 'pending_approval', 'approved'];
+                    const currentIdx = order.indexOf(currentStatus);
+                    const stepIdx = order.indexOf(stepId);
+                    if (stepIdx < currentIdx || (stepIdx === currentIdx && currentStatus !== 'rejected')) {
+                        return 'bg-green-500 text-white';
+                    } else if (stepIdx === currentIdx) {
+                        return 'bg-amber-500 text-white';
+                    }
+                    return 'bg-gray-200 text-gray-500';
+                },
+
+                isStepCompleted(currentStatus, stepId) {
+                    const order = ['submitted', 'analyzing', 'pending_approval', 'approved'];
+                    return order.indexOf(stepId) < order.indexOf(currentStatus);
+                },
+
+                getMyTariffRequests() {
+                    return this.tariffRequests.filter(r => r.requesterId === this.currentUser?.id);
+                },
+
+                formatCurrency(value) {
+                    if (value >= 1000000000) return 'Rp ' + (value / 1000000000).toFixed(1) + 'B';
+                    if (value >= 1000000) return 'Rp ' + (value / 1000000).toFixed(0) + 'M';
+                    return 'Rp ' + value.toLocaleString('id-ID');
+                },
+
+                formatDate(dateStr) {
+                    if (!dateStr) return '-';
+                    const date = new Date(dateStr);
+                    const today = new Date();
+                    const diffDays = Math.ceil((date - today) / (1000 * 60 * 60 * 24));
+                    if (diffDays === 0) return 'Today';
+                    if (diffDays === 1) return 'Tomorrow';
+                    if (diffDays === -1) return 'Yesterday';
+                    if (diffDays < 0) return Math.abs(diffDays) + ' days overdue';
+                    if (diffDays <= 7) return 'In ' + diffDays + ' days';
+                    return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+                },
+
+                isOverdue(dateStr) {
+                    if (!dateStr) return false;
+                    return new Date(dateStr) < new Date();
+                },
+
+                openLeadDetail(lead) {
+                    this.selectedLead = lead;
+                },
+
+                getLeaderboard() {
+                    return [...this.users]
+                        .filter(u => ['sales_officer', 'sales_head', 'implementor'].includes(u.role) && u.points)
+                        .sort((a, b) => (b.points || 0) - (a.points || 0));
+                },
+
+                getAvailableReports() {
+                    return [
+                        { id: 'pipeline', name: 'Pipeline Report', icon: '📈', description: 'Status dan nilai pipeline per stage' },
+                        { id: 'activity', name: 'Activity Report', icon: '📋', description: 'Log aktivitas sales dan follow-up' },
+                        { id: 'conversion', name: 'Conversion Report', icon: '🎯', description: 'Analisis conversion rate per stage' },
+                        { id: 'tariff', name: 'Special Tariff Report', icon: '💰', description: 'Rekapitulasi tarif khusus' },
+                        { id: 'team', name: 'Team Performance', icon: '👥', description: 'Performa tim dan individual' }
+                    ];
+                }
+            };
+        }
+
+        // Initialize Alpine store
+        document.addEventListener('alpine:init', () => {
+            Alpine.store('app', { leads: [], currentUser: null });
+        });
+    </script>
+</body>
+</html>
